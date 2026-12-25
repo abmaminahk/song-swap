@@ -200,7 +200,7 @@ ${banner()}${G.ends?'<div class="clock" role="timer"><i><b></b></i><span></span>
 <section class="card"><h3>${song(s)}</h3><p class="small" style="margin:4px 0 0">${big?'Playing on the big screen':G.host?'Playing above':'Playing on '+esc(hostName())+"'s phone"}</p></section>
 ${G.mine?`<section class="card"><h3>Your answer is locked in</h3><p class="live" role="status" style="margin:6px 0 0">${count()}</p></section>`:`
 ${forMe?`<section class="card"><h3>How much do you like it?</h3><div class="hearts" role="group" aria-label="Rating">${[1,2,3,4,5].map(x=>`<button data-do="grate" data-n="${x}" class="${x<=v.rate?'on':''}" aria-pressed="${x==v.rate}" aria-label="${x} out of 5"><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg></button>`).join('')}</div></section>`:''}
-${guessing()?`<section class="card"><h3>${mine?'You picked this one':'Who picked it?'}</h3>${mine?'<p class="small" style="margin:4px 0 0">Keep a straight face and tap anyone. It is a decoy and scores nothing.</p>':''}${guess((ask||hide||mine?S.players:others(r.id)).filter(o=>o.id!=me),'gvote',v.v)}</section>`:''}
+${guessing()?mine?`<section class="card"><h3>You picked this one</h3><p class="small" style="margin:4px 0 0">You can't guess your own song. Wait a moment, then tap the button like everyone else so nobody spots you.</p></section>`:`<section class="card"><h3>Who picked it?</h3>${guess((ask||hide?S.players:others(r.id)).filter(o=>o.id!=me),'gvote',v.v)}</section>`:''}
 ${ask?`<section class="card"><h3>Who was it for?</h3><p class="small" style="margin:4px 0 0">2 bonus points if you are right.</p>${guess(others(me),'gfor',v.name)}</section>`:''}
 <p class="err" role="alert"></p><button class="go" data-do="lock">Lock in my answer</button><p class="live" role="status" style="margin-top:14px">${count()}</p>`}
 ${G.host?`${G.mine?`<p class="err" role="alert"></p><button class="go" data-do="greveal">${G.locked.length<n?'Reveal without the rest':'Reveal who picked it'}</button>`:''}<div class="row"><button data-do="gskip">Video not playing? Skip it</button></div>`:''}${quit()}`},
@@ -325,7 +325,7 @@ drop2(b){return put(b,()=>{const x=b.dataset.id,a=G.game.assign;return setGame({
 gplay(b){return put(b,()=>{const ps=S.players,pk=S.picks,order={},blind={};for(const r of ps){order[r.id]=shuffle(givers(r.id).map(x=>x.id));if(ps.length>3&&order[r.id].length)blind[r.id]=order[r.id].at(-1)}
  const seq=shuffle(ps.flatMap(r=>order[r.id].map(g=>[g,r.id])));return setGame({phase:'song',players:ps,picks:pk,order,seq,blind,skip:null,i:0,j:0})})},
 grate(b){G.v.rate=+b.dataset.n;draw(false)},gvote(b){G.v.v=b.dataset.n;draw(false)},
-lock(b){const {r,k,g,blind}=cur(),v=G.v;if(r.id==G.pid&&!v.rate)return err('Rate the song first.');if(guessing()&&!v.v)return err('Tap who you think picked it.');if(blind&&g!=G.pid&&r.id!=G.pid&&!v.name)return err('Tap who you think it was for.');return put(b,answer)},
+lock(b){const {r,k,g,blind}=cur(),v=G.v;if(r.id==G.pid&&!v.rate)return err('Rate the song first.');if(guessing()&&g!=G.pid&&!v.v)return err('Tap who you think picked it.');if(blind&&g!=G.pid&&r.id!=G.pid&&!v.name)return err('Tap who you think it was for.');return put(b,answer)},
 greveal(b){return put(b,()=>setGame({phase:'reveal'}))},
 gfor(b){G.v.name=b.dataset.n;draw(false)},
 gnext(b){return put(b,()=>setGame(nextUp()))},
