@@ -1,6 +1,6 @@
 // Song search for Song swap. Only looks up public song names and preview clips.
 // ?q=words            search
-// ?apple=ID&c=us      one song from an Apple Music link
+// ?apple=ID,ID&c=us   songs from Apple Music links or a shared mix (up to 80)
 // ?spotify=ID         the title of a song from a Spotify link
 const H = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "apikey, authorization, content-type", "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" };
 const get = async (url: string) => {
@@ -19,7 +19,7 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ title: String(d.title || "").slice(0, 200) }), { headers: H });
     }
     let url = "";
-    if (/^\d{1,15}$/.test(apple)) url = `https://itunes.apple.com/lookup?id=${apple}&entity=song&country=${c}`;
+    if (/^\d{1,15}(,\d{1,15}){0,79}$/.test(apple)) url = `https://itunes.apple.com/lookup?id=${apple}&entity=song&country=${c}`;
     else if (q) url = `https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent(q)}`;
     if (!url) return new Response('{"results":[]}', { headers: H });
     const d = await get(url);

@@ -42,6 +42,7 @@ a{color:inherit;font-weight:600;display:inline-flex;align-items:center;min-heigh
 .art{width:72px;height:72px;border-radius:10px;flex:none;object-fit:cover}.found button{display:flex;gap:12px;align-items:center}.found .art{width:48px;height:48px}
 .who{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}.who button{min-height:56px;font-size:18px;background:var(--card);overflow-wrap:anywhere}.who .on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}.who .done::after{content:" \2713"}
 .theme{background:var(--hot);color:light-dark(#fff,#24102f);border-radius:14px;padding:12px 16px;font-weight:700;font-size:19px;line-height:1.3}
+.btn{flex:1 1 150px;justify-content:center;text-align:center;text-decoration:none;border:2px solid var(--line);border-radius:12px;min-height:48px;padding:8px 12px;margin:0}
 .how{font-size:15px;margin-top:10px}.how summary{cursor:pointer;font-weight:600;min-height:32px;padding:4px 0}.how p{margin:4px 0 6px}
 .clock{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 10px;margin-bottom:8px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:26px;font-variant-numeric:tabular-nums}.clock i{flex:1;height:12px;border-radius:6px;background:color-mix(in srgb,var(--ink) 18%,transparent);overflow:hidden}.clock b{display:block;height:100%;background:var(--hot)}.clock.low span{color:var(--hot)}.clock span{min-width:2ch;text-align:right}
 .links a{margin-right:16px;font-size:15px}.award{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--line) 35%,transparent)}.award:first-of-type{border:0}.award svg{width:76px;flex:none}
@@ -64,12 +65,12 @@ const deal=(ids,k)=>{if(!k||k>=ids.length-1)return null;const o=shuffle(ids),m={
 const spot=()=>{const n=S.players.map(p=>(S.order[p.id]||[]).length);return[n.slice(0,S.i).reduce((a,b)=>a+b,0)+S.j+1,n.reduce((a,b)=>a+b,0)]};
 const len=(n,k)=>{const t=n*(k&&k<n-1?k:n-1);return `${t} songs, about ${Math.max(5,Math.round(t*.9/5)*5)} minutes`};
 const lens=(k,act)=>`<div class="chips" role="group" aria-label="Songs per player">${[[2,'Quick: 2 songs each'],[3,'3 songs each'],[0,'Everyone picks for everyone']].filter(([x])=>!x||x<S.players.length-1).map(([x,t])=>`<button data-do="${act}" data-n="${x}" class="${k==x?'on':''}" aria-pressed="${k==x}">${t}</button>`).join('')}</div>`;
-const save=()=>{try{if(G){if(G.code)localStorage.setItem(SK,JSON.stringify(sess()));return}localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const save=()=>{if(S.phase=='mix'&&!G)return;try{if(G){if(G.code)localStorage.setItem(SK,JSON.stringify(sess()));return}localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const song=s=>esc(s.t)+(s.a?` <span style="font-weight:400">by ${esc(s.a)}</span>`:'');
 const plain=s=>s.t+(s.a?' by '+s.a:'');
 const tape=(name,c,cls='')=>{const n=[...(name||'Your name')],l=n.length>13?n.slice(0,12).join('')+'…':n.join('');const reel=x=>`<circle cx="${x}" cy="113" r="21" fill="#fffdf5"/><g class="reel"><circle cx="${x}" cy="113" r="16" fill="#24102f"/><path d="M${x-12} 113h24M${x-6} 102.6l12 20.8M${x+6} 102.6l-12 20.8" stroke="#fffdf5" stroke-width="5"/><circle cx="${x}" cy="113" r="6" fill="#24102f"/></g>`;
 return `<svg class="${cls}" viewBox="0 0 300 200" aria-hidden="true"><rect x="8" y="12" width="288" height="186" rx="16" fill="#24102f" opacity=".35"/><rect x="2" y="2" width="288" height="186" rx="16" fill="${C[c]}"/><path d="M2 150V172a16 16 0 0 0 16 16H274a16 16 0 0 0 16-16V150z" fill="#24102f" opacity=".18"/><path d="M18 5H274" stroke="#fff" stroke-width="3" opacity=".55" stroke-linecap="round"/><rect x="22" y="20" width="248" height="122" rx="9" fill="#fffdf5"/><path d="M36 62H256" stroke="#24102f" stroke-width="1.5" opacity=".4"/><text x="146" y="52" text-anchor="middle" font-family="Dela Gothic One,Outfit,sans-serif" font-size="24" fill="#24102f">${esc(l)}</text><path d="M22 74H270V82H22z" fill="${C[c]}"/><rect x="62" y="86" width="168" height="54" rx="27" fill="#24102f"/><rect x="118" y="97" width="56" height="32" rx="4" fill="#6b4a3a"/>${reel(92)}${reel(200)}<path d="M66 188l10-34H216l10 34z" fill="#24102f" opacity=".3"/><g fill="#24102f"><circle cx="96" cy="174" r="5"/><circle cx="196" cy="174" r="5"/><circle cx="14" cy="14" r="4"/><circle cx="278" cy="14" r="4"/><circle cx="14" cy="176" r="4"/><circle cx="278" cy="176" r="4"/></g></svg>`};
-const get=k=>{const [g,r]=String(k).split('-');return g=='top'?P(r):S.picks[g][r]};
+const get=k=>{const [g,r]=String(k).split('-');return g=='mix'?S.mix[r]:g=='top'?P(r):S.picks[g][r]};
 const ent=id=>S.phase=='setup'?P(id):((S.picks[S.players[S.i].id]??={})[id]??={t:'',a:''});
 const API='https://kxcksehwifqzqvprutff.supabase.co',PUB='sb_publishable_np6tEjfk86vJqHUKt2X0FA_Yiyy7slh';
 let now={},found={};const au=new Audio();au.preload='none';
@@ -139,6 +140,11 @@ const awards=()=>{const st=S.players.map(p=>{let n=0,sum=0,votes=0,hit=0;S.playe
  const all=S.players.flatMap(r=>(S.order[r.id]||[]).map(g=>({g:P(g),r,v:S.rate[g+'-'+r.id]||0,s:S.picks[g]?.[r.id],miss:S.missed?.[g+'-'+r.id]}))).filter(x=>x.g&&x.s&&!x.miss).sort((a,b)=>a.v-b.v);
  if(all.length>1&&all[0].v<3&&all[1].v>all[0].v)out.push(['Biggest Miss',all[0].g,esc(all[0].g.n),`${song(all[0].s)} got ${all[0].v} from ${esc(all[0].r.n)}`]);
  return out.length?`<section class="card"><h3>Awards</h3>${out.map(([t,p,n,d])=>`<div class="award">${tape(p.n,p.c)}<div><h3>${t}</h3><b>${n}</b><br><span class="small">${d}</span></div></div>`).join('')}</section>`:''};
+const allSongs=()=>{const seen=new Set();return(S.mix||S.players.flatMap(p=>[p,...givers(p.id).map(g=>S.picks[g.id][p.id])])).filter(s=>{const k=s.m?.uri||norm(s.t)+norm(s.a||'');return!seen.has(k)&&seen.add(k)})};
+const mixUrl=()=>{const ids=allSongs().map(s=>s.m?.uri).filter(x=>/^\d{1,15}$/.test(x)).slice(0,80);return ids.length?location.origin+location.pathname+'#mix-'+ids.map(x=>(+x).toString(36)).join('-'):''};
+const readMix=()=>{const m=location.hash.match(/^#mix-([a-z0-9]{1,11}(?:-[a-z0-9]{1,11}){0,79})$/);return m?m[1].split('-').map(x=>parseInt(x,36)).filter(Number.isSafeInteger):null};
+const sharing=()=>`<section class="card"><h3>Share the playlist</h3>${mixUrl()?'<p class="small" style="margin:4px 0 10px">Anyone can open the link to hear every song. No account needed.</p><button class="go" data-do="sharemix">Share playlist link</button>':''}
+<h3 style="font-size:17px;margin-top:18px">Save it to Spotify or Apple Music</h3><p class="small" style="margin:4px 0 0">Copy the songs, open your app's button and paste. Tune My Music, a separate service, makes the playlist after you sign in.</p><div class="row"><button data-do="copy">Copy the songs</button></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.tunemymusic.com/transfer/freetext-to-spotify">Make it in Spotify</a><a class="btn" target="_blank" rel="noopener" href="https://www.tunemymusic.com/transfer/freetext-to-apple-music">Make it in Apple Music</a></div></section>`;
 const quit=()=>`<p style="text-align:center;margin:18px 0 0"><button class="quiet" data-do="quit">${G?'Leave this game':'Start over'}</button></p>`;
 
 const soloPer=()=>{const n=S.players.length,p=S.per??(n>4?2:0);return p<n-1?p:0};
@@ -165,6 +171,7 @@ const NK='song-swap-names',names=()=>{try{const a=JSON.parse(localStorage.getIte
 const keep=l=>{try{localStorage.setItem(NK,JSON.stringify([...new Set([...l,...names()])].slice(0,12)))}catch{}};
 const recent=()=>{const used=S.players.map(p=>p.n.trim().toLowerCase()),l=names().filter(n=>!used.includes(n.toLowerCase()));return l.length?`<section class="card"><h3>Played before</h3><p class="small" style="margin:2px 0 0">Tap a name to add that player.</p><div class="chips">${l.map(n=>`<button data-do="recent" data-id="${esc(n)}">${esc(n)}</button>`).join('')}<button class="quiet" data-do="forget">Clear names</button></div></section>`:''};
 const V={
+mix:()=>`<h1 tabindex="-1">A Song swap mix</h1><p>${S.mix?S.mix.length+' songs friends picked for each other.':'Opening the songs.'}</p>${tape('Play me',2,'big')}<p class="err" role="status"></p>${S.mix?`<section class="card"><ul>${S.mix.map((s,i)=>`<li><div class="top">${art(s)}<h3>${song(s)}</h3></div>${player('mix-'+i)}${links(s)}</li>`).join('')}</ul></section>${sharing()}`:''}<button class="go" data-do="leavemix">Play Song swap</button>`,
 home:()=>`<h1 tabindex="-1">Song swap</h1><p>Pick a song for every friend. Score when they love it.</p>${tape('Made for you',0,'big')}<div class="stack"><button class="go" data-do="host">Host a game</button><button class="go" data-do="join" style="background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#24102f)">Join with a code</button><button data-do="solo">Play on one phone</button></div>`,
 load:()=>`<h2 tabindex="-1">Connecting</h2><p class="err" role="status"></p>${quit()}`,
 form:()=>{const p=S.players[0];return `<h2 tabindex="-1">${G.edit?'Change your song':G.making?'Host a game':'Join the game'}</h2><p>${G.making?'You play too, so add your own top song.':'Add your name and the song you love most right now.'}</p>
@@ -219,7 +226,7 @@ ${blind?`<section class="card"><h3>Who named the song?</h3><p class="small" styl
 end:()=>{const m=score(),max=Math.max(...Object.values(m),1),rank=[...S.players].sort((a,b)=>m[b.id]-m[a.id]),w=rank.filter(p=>m[p.id]==max),names=w.map(p=>p.n);
 return `<h2 tabindex="-1">${esc(names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1)+' tie':names[0]+' wins')}</h2><p>Here is how everyone did.</p>${tape(w[0].n,w[0].c,'big')}
 <section class="card">${rank.map(p=>`<div class="sc"><span>${esc(p.n)}</span><span>${m[p.id]}</span></div><div class="bar" style="width:${m[p.id]/max*100}%;background:${C[p.c]}"></div>`).join('')}</section>
-${awards()}<section class="card"><h3>Tonight's playlist</h3><ul>${S.players.map(p=>`<li><b>${song(p)}</b><br><span class="small">${esc(p.n)}'s top song</span>${links(p)}</li>`+givers(p.id).map(g=>`<li><b>${song(S.picks[g.id][p.id])}</b><br><span class="small">${esc(g.n)} for ${esc(p.n)}, rated ${S.rate[g.id+'-'+p.id]||0} of 5</span>${links(S.picks[g.id][p.id])}</li>`).join('')).join('')}</ul><div class="row"><button data-do="copy">Copy playlist</button></div></section>
+${awards()}<section class="card"><h3>Tonight's playlist</h3><ul>${S.players.map(p=>`<li><b>${song(p)}</b><br><span class="small">${esc(p.n)}'s top song</span>${links(p)}</li>`+givers(p.id).map(g=>`<li><b>${song(S.picks[g.id][p.id])}</b><br><span class="small">${esc(g.n)} for ${esc(p.n)}, rated ${S.rate[g.id+'-'+p.id]||0} of 5</span>${links(S.picks[g.id][p.id])}</li>`).join('')).join('')}</ul></section>${sharing()}
 <button class="go" data-do="again">Play again with this group</button>${quit()}`}};
 
 const draw=(move=true)=>{armed=false;const f=!move&&document.activeElement?.dataset;app.innerHTML=V[G?G.view:S.phase]();save();show();dockShow();
@@ -325,7 +332,9 @@ vote(b){(S.votes[cur().k]??={})[b.dataset.id]=+b.dataset.n;draw(false)},
 named(b){const k=cur().k,id=+b.dataset.id,a=S.named[k]||[];S.named[k]=a.includes(id)?a.filter(x=>x!=id):[...a,id];draw(false)},
 reveal(){const {r,k}=cur();if(!S.rate[k])return err(`${r.n} needs to rate the song first.`);if(guessing()){const p=S.players.find(p=>!S.votes[k]?.[p.id]);if(p)return err(`${p.n} still needs to vote.`)}go('reveal')},
 nextsong(){const n=S.order[S.players[S.i].id].length;if(S.j<n-1){S.j++;go('round')}else if(S.i<S.players.length-1){S.j=0;go('round',S.i+1)}else go('end',0)},
-async copy(b){const t=S.players.flatMap(p=>[plain(p),...givers(p.id).map(g=>plain(S.picks[g.id][p.id]))]).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy was blocked. Select the list instead.'}},
+async copy(b){const t=allSongs().map(s=>(s.a?s.a+' - ':'')+s.t).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Copied. Now open your app below'}catch{b.textContent='Copying was blocked'}},
+async sharemix(b){const url=mixUrl();try{if(navigator.share){await navigator.share({title:'Our Song swap mix',text:'The songs we picked for each other',url});return}await navigator.clipboard.writeText(url);b.textContent='Link copied'}catch(e){if(e?.name!='AbortError')b.textContent='Sharing was blocked. Try again'}},
+leavemix(){if(now.on)stop();now={};history.replaceState(null,'',location.pathname);S=fresh();start()},
 again(){if(now.on)stop();now={};S={...fresh(),phase:'setup',players:S.players,next:S.next,per:S.per,theme:S.theme};draw()},
 quit(b){if(!armed){armed=true;b.textContent=G?(G.host&&G.doc?'Tap again to end the game for everyone':'Tap again to leave'):'Tap again to erase this game';return}if(G)return leave();if(now.on)stop();now={};S=fresh();draw()}};
 app.addEventListener('focusin',e=>{const id=e.target.dataset?.id;if(S.phase=='setup'&&e.target.dataset?.k&&id!=aim){aim=id;dockShow()}});
@@ -333,11 +342,12 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b)D[b.
 app.addEventListener('input',e=>{const {k,id}=e.target.dataset;if(!k)return;if(k=='code'){G.typed=e.target.value;return}if(k=='guess'){G.v.name=e.target.value;return}if(k=='t'){const v=e.target.value;if(playlistOf(v)){setSong(id,null,'','');$d('pl').value=v;openPl(v);dockShow();dock.scrollIntoView({block:'start'});return}const l=linkOf(v);if(l){pasted(id,l);return}}if(k!='n'){delete ent(id).m;const x=app.querySelector(`[data-do=find][data-id="${id}"]`);if(x)x.textContent='Search for this song'}
  if(S.phase=='setup'){P(id)[k]=e.target.value;if(k=='n'){const x=document.createElement('div');x.innerHTML=tape(e.target.value,P(id).c);e.target.closest('.top').querySelector('svg').replaceWith(x.firstChild)}}
  else{ent(id)[k]=e.target.value;tickName()}save()});
-const start=async d=>{let q=d?.sess;if(!q)try{q=JSON.parse(localStorage.getItem(SK))}catch{}
+const openMix=async ids=>{G=null;S={...fresh(),phase:'mix'};draw();try{const q=ids.join(','),r=(await api({apple:q})).results||[];if(S.phase!='mix')return;const l=ids.map(i=>r.find(x=>x.trackId==i)).filter(x=>x?.trackName);if(!l.length)throw 0;S.mix=l.map(e=>({t:e.trackName,a:e.artistName||'',m:match(e)}));draw()}catch{if(S.phase=='mix')err('These songs could not be opened. Check your connection and reload.')}};
+const start=async d=>{const mx=readMix();if(mx)return openMix(mx);let q=d?.sess;if(!q)try{q=JSON.parse(localStorage.getItem(SK))}catch{}
  if(q?.code&&q.pid){G={...q,view:'load',subs:[]};const g=G;draw();try{const db=await getdb();if(G!=g)return;g.doc=db.doc('games/'+q.code);enter()}catch(e){if(G==g)err(dbwhy(e))}return}
  let s=d?.phase?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
  if(s&&(V[s.phase]||s.phase=='pass')&&Array.isArray(s.players))S=s.v==2?s:{...fresh(),players:s.players,next:s.next,picks:s.picks||{},order:s.order||{},i:/pass|pick/.test(s.phase)?s.i:0,phase:/round|reveal|end/.test(s.phase)?'ready':s.phase};if(S.phase=='pick')S.phase='pass';draw()};
 start().then(()=>{const c=location.hash.slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(c)&&!G){newForm(false);G.typed=c;draw()}});
-addEventListener('hashchange',()=>{const c=location.hash.slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(c)&&(!G||G.view=='out')){newForm(false);G.typed=c;draw()}});
+addEventListener('hashchange',()=>{const mx=readMix();if(mx&&(!G||['out','gend'].includes(G.view))){if(G)drop();return openMix(mx)}const c=location.hash.slice(1).toUpperCase();if(/^[A-Z]{4}$/.test(c)&&(!G||G.view=='out')){newForm(false);G.typed=c;draw()}});
 }
 </script></body></html>
