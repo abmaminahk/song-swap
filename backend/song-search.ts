@@ -8,7 +8,7 @@ Deno.serve(async (req: Request) => {
     const r = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=8&term=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(6000) });
     if (!r.ok) throw new Error(String(r.status));
     const d = await r.json();
-    const results = (d.results || []).map((x: Record<string, unknown>) => ({ trackId: x.trackId, trackName: x.trackName, artistName: x.artistName, previewUrl: x.previewUrl, artworkUrl100: x.artworkUrl100 }));
+    const results = (d.results || []).map((x: Record<string, unknown>) => ({ trackId: x.trackId, trackName: x.trackName, artistName: x.artistName, previewUrl: x.previewUrl, trackViewUrl: x.trackViewUrl, artworkUrl100: x.artworkUrl100 }));
     return new Response(JSON.stringify({ results }), { headers: H });
   } catch {
     return new Response('{"error":"unavailable"}', { status: 502, headers: { ...H, "Cache-Control": "no-store" } });

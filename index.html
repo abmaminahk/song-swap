@@ -38,6 +38,8 @@ a{color:inherit;font-weight:600;display:inline-flex;align-items:center;min-heigh
 .found button{display:block;width:100%;text-align:left;margin-top:8px;font-weight:600;font-size:16px}[hidden]{display:none!important}.find{width:100%;margin-top:10px;min-height:44px;font-size:16px}
 .still .reel{animation-play-state:paused}.vote{padding:10px 0;border-top:1px solid color-mix(in srgb,var(--line) 35%,transparent)}.vote b{font-size:16px}.bonus{background:var(--hot);color:light-dark(#fff,#24102f)}
 .art{width:72px;height:72px;border-radius:10px;flex:none;object-fit:cover}.found button{display:flex;gap:12px;align-items:center}.found .art{width:48px;height:48px}
+.clock{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 10px;margin-bottom:8px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:26px;font-variant-numeric:tabular-nums}.clock i{flex:1;height:12px;border-radius:6px;background:color-mix(in srgb,var(--ink) 18%,transparent);overflow:hidden}.clock b{display:block;height:100%;background:var(--hot)}.clock.low span{color:var(--hot)}.clock span{min-width:2ch;text-align:right}
+.links a{margin-right:16px;font-size:15px}.award{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--line) 35%,transparent)}.award:first-of-type{border:0}.award svg{width:76px;flex:none}
 .code{font:400 clamp(56px,19vw,104px)/1 "Dela Gothic One",Outfit,sans-serif;letter-spacing:.06em;text-align:center;background:var(--card);border-radius:18px;padding:18px 8px;margin:0 0 14px}
 .crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:16px}.crew svg{width:100%;display:block}.live{font-weight:700}.go:disabled{opacity:.55}.stack>button{width:100%;margin-top:12px}
 ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-top:1px solid color-mix(in srgb,var(--line) 35%,transparent)}li:first-child{border:0}
@@ -50,7 +52,13 @@ let G=null,S=fresh(),armed=false;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P=id=>S.players.find(p=>p.id==id),others=id=>S.players.filter(p=>p.id!=id);
 const SK='song-swap-group';
-const sess=()=>({code:G.code,pid:G.pid,host:G.host,draft:G.draft});
+const sess=()=>({code:G.code,pid:G.pid,host:G.host,draft:G.draft,opt:G.opt});
+const targets=id=>{const a=S.assign?.[id];return a?a.map(P).filter(Boolean):others(id)};
+const givers=id=>S.players.filter(p=>p.id!=id&&targets(p.id).some(x=>x.id==id));
+const deal=(ids,k)=>{if(!k||k>=ids.length-1)return null;const o=shuffle(ids),m={};o.forEach((g,i)=>m[g]=Array.from({length:k},(_,x)=>o[(i+x+1)%o.length]));return m};
+const spot=()=>{const n=S.players.map(p=>(S.order[p.id]||[]).length);return[n.slice(0,S.i).reduce((a,b)=>a+b,0)+S.j+1,n.reduce((a,b)=>a+b,0)]};
+const len=(n,k)=>{const t=n*(k&&k<n-1?k:n-1);return `${t} songs, about ${Math.max(5,Math.round(t*.9/5)*5)} minutes`};
+const lens=(k,act)=>`<div class="chips" role="group" aria-label="Songs per player">${[[2,'Quick: 2 songs each'],[3,'3 songs each'],[0,'Everyone picks for everyone']].filter(([x])=>!x||x<S.players.length-1).map(([x,t])=>`<button data-do="${act}" data-n="${x}" class="${k==x?'on':''}" aria-pressed="${k==x}">${t}</button>`).join('')}</div>`;
 const save=()=>{try{if(G){if(G.code)localStorage.setItem(SK,JSON.stringify(sess()));return}localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const song=s=>esc(s.t)+(s.a?` <span style="font-weight:400">by ${esc(s.a)}</span>`:'');
 const plain=s=>s.t+(s.a?' by '+s.a:'');
@@ -66,9 +74,9 @@ const find1=async(s,n)=>{const q=(s.t+' '+(s.a||'')).slice(0,200);let d;
  try{const r=await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&term='+encodeURIComponent(q),{signal:AbortSignal.timeout(5000)});if(!r.ok)throw 0;d=await r.json()}
  catch{const r=await fetch(API+'/functions/v1/song-swap-search?q='+encodeURIComponent(q),{headers:{apikey:PUB},signal:AbortSignal.timeout(9000)});if(!r.ok)throw 0;d=await r.json()}
  return (d.results||[]).filter(x=>x.trackName&&safe(x.previewUrl)).slice(0,n)};
-const match=e=>({uri:String(e.trackId),name:e.trackName,by:e.artistName||'',clip:safe(e.previewUrl),art:safe(e.artworkUrl100).replace('100x100','300x300')});
+const match=e=>({url:safe(e.trackViewUrl),uri:String(e.trackId),name:e.trackName,by:e.artistName||'',clip:safe(e.previewUrl),art:safe(e.artworkUrl100).replace('100x100','300x300')});
 const norm=s=>String(s).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'');
-const fill=async()=>{const all=[...S.players,...S.players.flatMap(g=>others(g.id).map(r=>S.picks[g.id][r.id]))].filter(s=>!s.m);
+const fill=async()=>{const all=[...S.players,...S.players.flatMap(g=>targets(g.id).map(r=>S.picks[g.id][r.id]))].filter(s=>!s.m);
  for(let i=0;i<all.length;i+=4)await Promise.all(all.slice(i,i+4).map(async s=>{try{const n=norm(s.t),e=(await find1(s,8)).find(e=>{const x=norm(e.trackName);return n&&x&&(x.includes(n)||n.includes(x))});if(e)s.m=match(e)}catch{}}))};
 const show=()=>{app.querySelectorAll('.play').forEach(p=>{const mine=p.dataset.key==now.key,b=p.querySelector('[data-do=play]');p.querySelector('.st').textContent=mine?now.msg||'':'';b.textContent=mine&&now.on?'Stop':'Play preview';b.classList.toggle('on',!!(mine&&now.on))});app.querySelector('.disc')?.classList.toggle('still',!now.on)};
 const stop=(msg='')=>{au.pause();now={key:now.key,msg};show()};
@@ -80,9 +88,19 @@ const guessing=()=>S.players.length>2;
 const cur=()=>{const r=S.players[S.i],g=S.order[r.id][S.j],k=g+'-'+r.id;return{r,g,k,s:get(k),blind:S.blind[r.id]==g}};
 const score=()=>{const m={};S.players.forEach(p=>m[p.id]=0);S.players.forEach(r=>others(r.id).forEach(({id:g})=>{const k=g+'-'+r.id,x=S.blind[r.id]==g?2:1;m[g]+=S.rate[k]||0;
  if(guessing())for(const v in S.votes[k]||{})if(v!=g&&S.votes[k][v]==g)m[v]+=(v==r.id?2:1)*x;(S.named[k]||[]).forEach(v=>m[v]+=2)}));return m};
-const listen=s=>{const q=encodeURIComponent(s.t+' '+s.a);return `<div><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q}">Find on YouTube</a></div>`};
+const links=s=>{const q=encodeURIComponent((s.t+' '+(s.a||'')).trim()),u=safe(s.m?.url)||'https://music.apple.com/us/search?term='+q;return `<div class="links"><a target="_blank" rel="noopener" href="https://open.spotify.com/search/${q}">Spotify</a><a target="_blank" rel="noopener" href="${esc(u)}">Apple Music</a><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q}">YouTube</a></div>`};
+const listen=links;
+const awards=()=>{const st=S.players.map(p=>{let n=0,sum=0,votes=0,hit=0;S.players.forEach(r=>{if(!(S.order[r.id]||[]).some(g=>g==p.id))return;const k=p.id+'-'+r.id;n++;sum+=S.rate[k]||0;for(const v in S.votes[k]||{})if(v!=p.id){votes++;if(S.votes[k][v]==p.id)hit++}});return{p,avg:n?sum/n:null,votes,hit,rate:votes?hit/votes:null}});
+ const best=(f,sign)=>{const l=st.filter(x=>f(x)!=null);if(l.length<2)return[];const top=Math.max(...l.map(x=>f(x)*sign)),w=l.filter(x=>Math.abs(f(x)*sign-top)<1e-9);return w.length==l.length?[]:w};
+ const out=[],who=w=>{const n=w.map(x=>esc(x.p.n));return n.length>1?n.slice(0,-1).join(', ')+' and '+n.at(-1):n[0]},add=(t,w,d)=>w.length&&out.push([t,w[0].p,who(w),d]);
+ const ear=best(x=>x.avg,1);add('Best Ear',ear,ear.length&&`Picks averaged ${ear[0].avg.toFixed(1).replace('.0','')} hearts`);
+ if(guessing()){const b=best(x=>x.rate,-1);add('Best Bluffer',b,b.length==1?`Fooled ${b[0].votes-b[0].hit} of ${b[0].votes} votes`:'Hardest picks to trace');const m=best(x=>x.rate,1);add('Most Predictable',m,m.length==1?`Caught by ${m[0].hit} of ${m[0].votes} votes`:'Easiest picks to trace')}
+ const all=S.players.flatMap(r=>(S.order[r.id]||[]).map(g=>({g:P(g),r,v:S.rate[g+'-'+r.id]||0,s:S.picks[g]?.[r.id],miss:S.missed?.[g+'-'+r.id]}))).filter(x=>x.g&&x.s&&!x.miss).sort((a,b)=>a.v-b.v);
+ if(all.length>1&&all[0].v<3&&all[1].v>all[0].v)out.push(['Biggest Miss',all[0].g,esc(all[0].g.n),`${song(all[0].s)} got ${all[0].v} from ${esc(all[0].r.n)}`]);
+ return out.length?`<section class="card"><h3>Awards</h3>${out.map(([t,p,n,d])=>`<div class="award">${tape(p.n,p.c)}<div><h3>${t}</h3><b>${n}</b><br><span class="small">${d}</span></div></div>`).join('')}</section>`:''};
 const quit=()=>`<p style="text-align:center;margin:18px 0 0"><button class="quiet" data-do="quit">${G?'Leave this game':'Start over'}</button></p>`;
 
+const soloPer=()=>{const n=S.players.length,p=S.per??(n>4?2:0);return p<n-1?p:0};
 const crew=(ps,extra=()=>'')=>`<div class="crew">${ps.map(p=>`<div>${tape(p.n,p.c)}${extra(p)}</div>`).join('')}</div>`;
 const hostName=()=>P(G.game?.host)?.n||'the host';
 const board=()=>{const m=score(),max=Math.max(...Object.values(m),1);return `<section class="card">${[...S.players].sort((a,b)=>m[b.id]-m[a.id]).map(p=>`<div class="sc"><span>${esc(p.n)}</span><span>${m[p.id]}</span></div><div class="bar" style="width:${m[p.id]/max*100}%;background:${C[p.c]}"></div>`).join('')}</section>`};
@@ -97,15 +115,15 @@ ${G.making||G.edit?'':`<section class="card"><label for="code">Game code<input i
 lobby:()=>`<h2 tabindex="-1">${S.players.length==1?'1 player is in':S.players.length+' players are in'}</h2><div class="code" aria-label="Game code ${[...G.code].join(' ')}">${esc(G.code)}</div>
 ${G.host?'<p class="small">Send friends the link. They can play from any phone browser, with no account or app.</p><div class="row" style="margin:0 0 16px"><button data-do="share">Share the join link</button></div>':`<p>You are in. ${esc(hostName())} starts the game when everyone has joined.</p>`}
 ${crew(S.players,p=>G.host&&p.id!=G.pid?`<button class="quiet" data-do="kick" data-id="${p.id}">Remove<span style="position:absolute;clip-path:inset(50%)"> ${esc(p.n)}</span></button>`:'')}
-<p class="err" role="alert"></p>${G.host?`<button class="go" data-do="gstart" ${S.players.length<2?'disabled':''}>${S.players.length<2?'Waiting for players':'Everyone is in, start'}</button>`:''}<div class="row"><button data-do="edit">Change my song</button></div>${quit()}`,
+${G.host?`<section class="card">${S.players.length>3?`<h3>Game length</h3><p class="small" style="margin:2px 0 0">${len(S.players.length,perOf())}</p>${lens(perOf(),'per')}<div style="height:16px"></div>`:''}<h3>Time to answer</h3><p class="small" style="margin:2px 0 0">${opt().timer?'The answer reveals itself when time runs out or everyone is in.':'You tap to reveal each answer.'}</p><div class="chips">${[[30,'30 seconds'],[45,'45 seconds'],[0,'No timer']].map(([x,t])=>`<button data-do="timer" data-n="${x}" class="${opt().timer==x?'on':''}" aria-pressed="${opt().timer==x}">${t}</button>`).join('')}</div></section>`:''}<p class="err" role="alert"></p>${G.host?`<button class="go" data-do="gstart" ${S.players.length<2?'disabled':''}>${S.players.length<2?'Waiting for players':'Everyone is in, start'}</button>`:''}<div class="row"><button data-do="edit">Change my song</button></div>${quit()}`,
 gpick:()=>`<h2 tabindex="-1">Pick a song for everyone</h2><p>What would each person like? Use their top song as a clue. Nobody sees your picks yet.</p>
-${others(G.pid).map(r=>`<section class="card"><div class="top">${tape(r.n,r.c)}<div><h3>For ${esc(r.n)}</h3><span class="small">Top song: <b>${song(r)}</b></span></div></div>${fields(r.id,S.picks[G.pid]?.[r.id]||{})}</section>`).join('')}
+${targets(G.pid).map(r=>`<section class="card"><div class="top">${tape(r.n,r.c)}<div><h3>For ${esc(r.n)}</h3><span class="small">Top song: <b>${song(r)}</b></span></div></div>${fields(r.id,S.picks[G.pid]?.[r.id]||{})}</section>`).join('')}
 <p class="err" role="alert"></p><button class="go" data-do="gsend">Send my picks</button><p class="live" role="status" style="margin-top:14px">${count()}</p>${quit()}`,
 gwait:()=>{const miss=S.players.filter(p=>!S.picks[p.id]);return `<h2 tabindex="-1">${miss.length?'Your picks are in':'All the songs are in'}</h2>${tape(P(G.pid).n,P(G.pid).c,'big')}<p class="live" role="status">${count()}</p>
 ${miss.length?`<section class="card"><h3>Still picking</h3><ul>${miss.map(p=>`<li class="sc" style="align-items:center"><span>${esc(p.n)}</span>${G.host&&S.players.length>2?`<button data-do="drop2" data-id="${p.id}">Remove</button>`:''}</li>`).join('')}</ul></section>`:`<p>${G.host?'You control the pace. Turn up the volume or connect a speaker.':`Get ready. ${esc(hostName())} is about to start the songs.`}</p>`}
 <p class="err" role="status"></p>${G.host?`<button class="go" data-do="gplay" ${miss.length?'disabled':''}>Start listening</button>`:''}${quit()}`},
-gsong:()=>{const {r,g,k,s,blind}=cur(),n=S.players.length,me=G.pid,mine=g==me,forMe=r.id==me,v=G.v;return `<h2 tabindex="-1">${blind?'Mystery song':'A song'} for ${forMe?'you':esc(r.n)}</h2><p>Song ${S.i*(n-1)+S.j+1} of ${n*(n-1)}. ${blind?'The title is hidden and votes count double.':`${forMe?'Your':esc(r.n)+"'s"} top song is <b>${song(r)}</b>.`}</p>
-<div class="disc still">${tape(blind?'? ? ?':s.t,blind?0:r.c,'big')}</div>
+gsong:()=>{const {r,g,k,s,blind}=cur(),n=S.players.length,me=G.pid,mine=g==me,forMe=r.id==me,v=G.v;return `<h2 tabindex="-1">${blind?'Mystery song':'A song'} for ${forMe?'you':esc(r.n)}</h2><p>Song ${spot().join(' of ')}. ${blind?'The title is hidden'+(guessing()?' and votes count double.':'. Name it for bonus points.'):`${forMe?'Your':esc(r.n)+"'s"} top song is <b>${song(r)}</b>.`}</p>
+${G.ends?'<div class="clock" role="timer"><i><b></b></i><span></span></div>':''}<div class="disc still">${tape(blind?'? ? ?':s.t,blind?0:r.c,'big')}</div>
 <section class="card"><div class="top">${blind?'':art(s)}<h3>${blind?'Listen and guess':song(s)}</h3></div>${player(k)}${blind?'':listen(s)}</section>
 ${G.mine?`<section class="card"><h3>Your answer is locked in</h3><p class="live" role="status" style="margin:6px 0 0">${count()}</p></section>`:`
 ${forMe?`<section class="card"><h3>How much do you like it?</h3><div class="hearts" role="group" aria-label="Rating">${[1,2,3,4,5].map(x=>`<button data-do="grate" data-n="${x}" class="${x<=v.rate?'on':''}" aria-pressed="${x==v.rate}" aria-label="${x} out of 5"><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg></button>`).join('')}</div></section>`:''}
@@ -113,8 +131,8 @@ ${guessing()?`<section class="card"><h3>${mine?'You picked this one':'Who picked
 ${blind&&!mine?`<section class="card"><label for="guess">Name the song for 2 bonus points<input id="guess" data-k="guess" maxlength="120" autocomplete="off" value="${esc(v.name||'')}"></label></section>`:''}
 <p class="err" role="alert"></p><button class="go" data-do="lock">Lock in my answer</button><p class="live" role="status" style="margin-top:14px">${count()}</p>`}
 ${G.host&&G.mine?`<p class="err" role="alert"></p><button class="go" data-do="greveal">${G.locked.length<n?'Reveal without the rest':'Reveal who picked it'}</button>`:''}${quit()}`},
-greveal:()=>{const {r,g,k,s,blind}=cur(),W=P(g),x=blind?2:1,right=S.players.filter(p=>p.id!=g&&S.votes[k]?.[p.id]==g),named=S.named[k]||[],last=S.j==S.order[r.id].length-1&&S.i==S.players.length-1;
-return `<h2 tabindex="-1">${g==G.pid?'You':esc(W.n)} picked it</h2>${tape(W.n,W.c,'big')}<section class="card">${art(s)}<h3>${song(s)}</h3><p class="small" style="margin:6px 0 0">${esc(r.n)} gave it ${S.rate[k]||0} of 5.${guessing()?' '+(right.length?'Right votes: '+right.map(p=>`${esc(p.n)} +${(p.id==r.id?2:1)*x}`).join(', ')+'.':esc(W.n)+' fooled everyone.'):''}</p>${player(k)}</section>
+greveal:()=>{const {r,g,k,s,blind}=cur(),W=P(g),x=blind?2:1,right=S.players.filter(p=>p.id!=g&&S.votes[k]?.[p.id]==g),named=S.named[k]||[],[at,total]=spot(),last=at==total;
+return `<h2 tabindex="-1">${g==G.pid?'You':esc(W.n)} picked it</h2>${tape(W.n,W.c,'big')}<section class="card">${art(s)}<h3>${song(s)}</h3><p class="small" style="margin:6px 0 0">${esc(r.n)} ${S.missed[k]?'did not rate it in time, so it counts as 3':`gave it ${S.rate[k]} of 5`}.${guessing()?' '+(right.length?'Right votes: '+right.map(p=>`${esc(p.n)} +${(p.id==r.id?2:1)*x}`).join(', ')+'.':esc(W.n)+' fooled everyone.'):''}</p>${player(k)}${links(s)}</section>
 ${blind?`<section class="card"><h3>Who named the song?</h3><ul>${others(g).map(p=>`<li class="sc" style="align-items:center"><span>${esc(p.n)}<br><span class="small" style="font-weight:400">${esc(G.said[k]?.[p.id]||'No guess')}</span></span>${G.host?`<button data-do="gnamed" data-id="${p.id}" aria-pressed="${named.includes(p.id)}">${named.includes(p.id)?'+2':'Give 2'}</button>`:named.includes(p.id)?'<span>+2</span>':''}</li>`).join('')}</ul></section>`:''}
 <h3 style="margin:18px 0 10px">Scores so far</h3>${board()}<p class="err" role="alert"></p>${G.host?`<button class="go" data-do="gnext">${last?'See the final scores':'Next song'}</button>`:`<p class="live">${esc(hostName())} starts the next one.</p>`}${quit()}`},
 gend:()=>V.end().replace('<button class="go" data-do="again">Play again with this group</button>',G.host?'<p class="err" role="alert"></p><button class="go" data-do="gagain">Play again with this group</button>':''),
@@ -122,29 +140,29 @@ out:()=>`<h2 tabindex="-1">${esc(G.why||'This game has ended')}</h2><p>You can h
 setup:()=>`<h1 tabindex="-1">Song swap</h1><p>Pick a song for every friend. Score when they love it.</p>${tape('Made for you',0,'big')}
 <p class="small"><b>How it works:</b> everyone adds their top song. Then you each secretly choose a song for every other player. Play each one out loud. The person it was picked for rates it, and everybody votes on who picked it. Mystery songs hide the title for bonus points.</p>
 ${S.players.map((p,i)=>`<section class="card"><div class="top">${tape(p.n,p.c)}<div><label for="n${p.id}">Player ${i+1}<input id="n${p.id}" data-k="n" data-id="${p.id}" maxlength="20" autocomplete="off" value="${esc(p.n)}"></label></div>${S.players.length>2?`<button data-do="drop" data-id="${p.id}" aria-label="Remove player ${i+1}" style="padding:8px 14px">✕</button>`:''}</div><h3 style="font-size:16px;margin-top:12px">Your top song</h3>${fields(p.id,p)}</section>`).join('')}
-${S.players.length<8?'<button data-do="add" style="width:100%">Add a player</button>':''}<p class="err" role="alert"></p><button class="go" data-do="start">Start picking</button>`,
+${S.players.length<8?'<button data-do="add" style="width:100%">Add a player</button>':''}${S.players.length>3?`<section class="card" style="margin-top:14px"><h3>Game length</h3><p class="small" style="margin:2px 0 0">${len(S.players.length,soloPer())}</p>${lens(soloPer(),'soloper')}</section>`:''}<p class="err" role="alert"></p><button class="go" data-do="start">Start picking</button>`,
 pass:()=>{const p=S.players[S.i];return `<h2 tabindex="-1">Pass the phone to ${esc(p.n)}</h2><p>Everyone else, look away. These picks are secret.</p>${tape(p.n,p.c,'big')}<button class="go" data-do="pick">I'm ${esc(p.n)}</button>${S.i?'':'<div class="row"><button data-do="setup">Back to players</button></div>'}${quit()}`},
 pick:()=>{const p=S.players[S.i];return `<h2 tabindex="-1">${esc(p.n)}, make your picks</h2><p>What song would each person like? Use their top song as a clue.</p>
-${others(p.id).map(r=>`<section class="card"><div class="top">${tape(r.n,r.c)}<div><h3>For ${esc(r.n)}</h3><span class="small">Top song: <b>${song(r)}</b></span></div></div>${fields(r.id,S.picks[p.id]?.[r.id]||{})}</section>`).join('')}
+${targets(p.id).map(r=>`<section class="card"><div class="top">${tape(r.n,r.c)}<div><h3>For ${esc(r.n)}</h3><span class="small">Top song: <b>${song(r)}</b></span></div></div>${fields(r.id,S.picks[p.id]?.[r.id]||{})}</section>`).join('')}
 <p class="err" role="alert"></p><button class="go" data-do="picked">Lock in my picks</button>${quit()}`},
 ready:()=>`<h2 tabindex="-1">All the songs are in</h2><p>Bring everyone together. Turn the volume up, because you will hear a 30-second preview of each song.</p>${tape('Press play',2,'big')}
 <section class="card small"><p><b>Everybody votes.</b> After each song, count to three and point at who you think picked it. If it was you, point at someone else.</p><p style="margin:0"><b>Points:</b> a pick earns its 1 to 5 hearts. A right vote earns 2 if the song was for you, or 1 if not. Mystery songs double the votes, and naming the song earns 2 more.</p></section>
 <p class="err" role="status"></p><button class="go" data-do="listen">Start listening</button>${quit()}`,
-round:()=>{const {r,g,k,s,blind}=cur(),v=S.rate[k]||0,n=S.players.length,done=S.i*(n-1)+S.j+1;return `<h2 tabindex="-1">${blind?'Mystery song':'A song'} for ${esc(r.n)}</h2><p>Song ${done} of ${n*(n-1)}. ${blind?'The title is hidden. Shout it out if you know it.':`${esc(r.n)}'s top song is <b>${song(r)}</b>.`}</p>
+round:()=>{const {r,g,k,s,blind}=cur(),v=S.rate[k]||0,[done,total]=spot();return `<h2 tabindex="-1">${blind?'Mystery song':'A song'} for ${esc(r.n)}</h2><p>Song ${done} of ${total}. ${blind?'The title is hidden. Shout it out if you know it.':`${esc(r.n)}'s top song is <b>${song(r)}</b>.`}</p>
 <div class="disc still">${tape(blind?'? ? ?':s.t,blind?0:r.c,'big')}</div>
-<section class="card"><h3>${blind?'Bonus round: votes count double':song(s)}</h3>${blind?'':art(s)}${player(k)}${blind?'':listen(s)}</section>
+<section class="card"><h3>${blind?(guessing()?'Bonus round: votes count double':'Bonus round: name the song'):song(s)}</h3>${blind?'':art(s)}${player(k)}${blind?'':listen(s)}</section>
 <section class="card"><h3>${esc(r.n)}, how much do you like it?</h3><div class="hearts" role="group" aria-label="Rating">${[1,2,3,4,5].map(n=>`<button data-do="rate" data-n="${n}" class="${n<=v?'on':''}" aria-pressed="${n==v}" aria-label="${n} out of 5"><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z"/></svg></button>`).join('')}</div></section>
 ${guessing()?`<section class="card"><h3>Who picked it?</h3><p class="small">Point on three, then tap in every vote. If you picked it, bluff.</p>${S.players.map(p=>`<div class="vote"><b>${esc(p.n)} votes for</b><div class="chips">${others(r.id).filter(o=>o.id!=p.id).map(o=>{const on=S.votes[k]?.[p.id]==o.id;return `<button data-do="vote" data-id="${p.id}" data-n="${o.id}" class="${on?'on':''}" aria-pressed="${on}">${esc(o.n)}</button>`}).join('')}</div></div>`).join('')}</section>`:''}
 <p class="err" role="alert"></p><button class="go" data-do="reveal">${guessing()?'Reveal who picked it':'Lock in the rating'}</button>${quit()}`},
 reveal:()=>{const {r,g,k,s,blind}=cur(),G=P(g),right=S.players.filter(p=>p.id!=g&&S.votes[k]?.[p.id]==g),lastS=S.j==S.order[r.id].length-1,last=lastS&&S.i==S.players.length-1,x=blind?2:1;
-return `<h2 tabindex="-1">${esc(G.n)} picked it</h2>${tape(G.n,G.c,'big')}<section class="card">${art(s)}<h3>${song(s)}</h3><p class="small" style="margin:6px 0 0">${esc(G.n)} earns ${S.rate[k]||0} from ${esc(r.n)}'s rating.</p>${player(k)}</section>
+return `<h2 tabindex="-1">${esc(G.n)} picked it</h2>${tape(G.n,G.c,'big')}<section class="card">${art(s)}<h3>${song(s)}</h3><p class="small" style="margin:6px 0 0">${esc(G.n)} earns ${S.rate[k]||0} from ${esc(r.n)}'s rating.</p>${player(k)}${links(s)}</section>
 ${guessing()?`<section class="card"><h3>${right.length?'Right votes':'Nobody guessed it'}</h3>${right.length?`<ul>${right.map(p=>`<li class="sc"><span>${esc(p.n)}</span><span>+${(p.id==r.id?2:1)*x}</span></li>`).join('')}</ul>`:`<p class="small" style="margin:6px 0 0">${esc(G.n)} fooled everyone.</p>`}</section>`:''}
 ${blind?`<section class="card"><h3>Who named the song?</h3><p class="small" style="margin:4px 0 8px">Tap everyone who called the title. Each earns 2.</p><div class="chips">${others(g).map(p=>{const on=(S.named[k]||[]).includes(p.id);return `<button data-do="named" data-id="${p.id}" class="${on?'on':''}" aria-pressed="${on}">${esc(p.n)}</button>`}).join('')}</div></section>`:''}
 <button class="go" data-do="nextsong">${last?'See the final scores':lastS?'Next up: songs for '+esc(S.players[S.i+1].n):'Next song'}</button>${quit()}`},
 end:()=>{const m=score(),max=Math.max(...Object.values(m),1),rank=[...S.players].sort((a,b)=>m[b.id]-m[a.id]),w=rank.filter(p=>m[p.id]==max),names=w.map(p=>p.n);
-return `<h2 tabindex="-1">${esc(names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1)+' tie':names[0]+' wins')}</h2><p>Best ear for what friends love.</p>${tape(w[0].n,w[0].c,'big')}
+return `<h2 tabindex="-1">${esc(names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1)+' tie':names[0]+' wins')}</h2><p>Here is how everyone did.</p>${tape(w[0].n,w[0].c,'big')}
 <section class="card">${rank.map(p=>`<div class="sc"><span>${esc(p.n)}</span><span>${m[p.id]}</span></div><div class="bar" style="width:${m[p.id]/max*100}%;background:${C[p.c]}"></div>`).join('')}</section>
-<section class="card"><h3>Tonight's playlist</h3><ul>${S.players.map(p=>`<li><b>${song(p)}</b><br><span class="small">${esc(p.n)}'s top song</span>${player('top-'+p.id,false)}</li>`+others(p.id).map(g=>`<li><b>${song(S.picks[g.id][p.id])}</b><br><span class="small">${esc(g.n)} for ${esc(p.n)}, rated ${S.rate[g.id+'-'+p.id]||0} of 5</span>${player(g.id+'-'+p.id,false)}</li>`).join('')).join('')}</ul><div class="row"><button data-do="copy">Copy playlist</button></div></section>
+${awards()}<section class="card"><h3>Tonight's playlist</h3><ul>${S.players.map(p=>`<li><b>${song(p)}</b><br><span class="small">${esc(p.n)}'s top song</span>${links(p)}</li>`+givers(p.id).map(g=>`<li><b>${song(S.picks[g.id][p.id])}</b><br><span class="small">${esc(g.n)} for ${esc(p.n)}, rated ${S.rate[g.id+'-'+p.id]||0} of 5</span>${links(S.picks[g.id][p.id])}</li>`).join('')).join('')}</ul><div class="row"><button data-do="copy">Copy playlist</button></div></section>
 <button class="go" data-do="again">Play again with this group</button>${quit()}`}};
 
 const draw=(move=true)=>{armed=false;const f=!move&&document.activeElement?.dataset;app.innerHTML=V[G?G.view:S.phase]();save();show();
@@ -154,18 +172,26 @@ const go=(phase,i=S.i)=>{if(now.on)stop();now={};S.phase=phase;S.i=i;draw()};
 const err=(m,id)=>{app.querySelector('.err').textContent=m;if(id)document.getElementById(id)?.focus()};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const titleOk=(a,t)=>{a=norm(a);const b=norm(t.replace(/\s*[-(\[].*$/,''))||norm(t);return !!a&&(a==b||a.length>=4&&((b.includes(a)&&a.length>=b.length*.6)||(b.length>=4&&a.includes(b))))};
+const answer=()=>{const {r,k}=cur(),v=G.v;return G.doc.collection('votes').doc([G.game.round,S.i,S.j,G.pid].join('~')).set({k,by:G.pid,...(v.v?{v:v.v}:{}),...(r.id==G.pid&&v.rate?{rate:v.rate}:{}),...(v.name?.trim()?{name:v.name.trim()}:{})})};
+const clock=()=>{if(!G||G.view!='gsong'||!G.ends)return;const t=Date.now(),left=Math.max(0,G.ends-t),el=app.querySelector('.clock');
+ if(el){el.querySelector('span').textContent=Math.ceil(left/1000);el.querySelector('b').style.width=left/(G.game.limit*10)+'%';el.classList.toggle('low',left<10000)}
+ if(!left&&!G.mine&&!G.auto){G.auto=1;answer().catch(()=>{})}
+ if(!G.host)return;if(G.locked.length>=S.players.length)G.allAt||=t;
+ if((G.allAt&&t>G.allAt+900||t>G.ends+4000)&&!(G.shown>t-4000)){G.shown=t;setGame({phase:'reveal'}).catch(()=>{})}};
+setInterval(clock,250);
 const roster=()=>[...G.pl].sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1)).slice(0,8).map((p,c)=>({...p,c}));
 const sync=()=>{const g=G?.game;if(!g||G.edit||G.view=='out')return;const copy=x=>JSON.parse(JSON.stringify(x??{})),R=g.round+'~',me=G.pid;
  if(!G.got.pl||!G.got.pk||!G.got.vt)return;if(g.phase=='closed')return bye('The host ended this game');
- const pid=x=>/^p[a-z0-9]{4,12}$/.test(x),ids=x=>Array.isArray(x)&&x.every(pid);if(![g.i,g.j,g.round].every(Number.isInteger)||g.players&&!ids(g.players.map(p=>p?.id))||g.order&&!Object.values(g.order).every(ids)||!G.pl.every(p=>pid(p.id)))return bye('This game is damaged');
+ const pid=x=>/^p[a-z0-9]{4,12}$/.test(x),ids=x=>Array.isArray(x)&&x.every(pid);if(![g.i,g.j,g.round].every(Number.isInteger)||g.players&&!ids(g.players.map(p=>p?.id))||[g.order,g.assign].some(x=>x&&!Object.values(x).every(ids))||!G.pl.every(p=>pid(p.id)))return bye('This game is damaged');
  const players=g.phase=='lobby'?roster():copy(g.players);if(!players.some(p=>p.id==me))return bye('You are no longer in this game');
- S={...fresh(),phase:'group',players,i:g.i,j:g.j,picks:copy(g.picks),order:copy(g.order),blind:copy(g.blind)};G.said={};
+ S={...fresh(),phase:'group',players,i:g.i,j:g.j,picks:copy(g.picks),order:copy(g.order),assign:g.assign?copy(g.assign):null,blind:copy(g.blind)};G.said={};
  if(g.phase=='pick'){S.picks={};for(const d of G.pk)if(d.id.startsWith(R)&&P(d.by))S.picks[d.by]=copy(d.to);G.sent=!!S.picks[me];if(!G.sent){if(G.draft?.round!=g.round)G.draft={round:g.round,to:{}};S.picks[me]=G.draft.to;S.i=players.findIndex(p=>p.id==me)}}
  for(const d of G.vt)if(d.id.startsWith(R)&&P(d.by)){if(d.v)(S.votes[d.k]??={})[d.by]=d.v;if(d.rate&&d.k.endsWith('-'+d.by))S.rate[d.k]=+d.rate;if(d.name)(G.said[d.k]??={})[d.by]=d.name}
  if(g.picks)for(const r of players){const b=S.blind[r.id];if(b){const k=b+'-'+r.id;S.named[k]=g.named?.[k]||Object.entries(G.said[k]||{}).filter(([p,n])=>p!=b&&titleOk(n,get(k).t)).map(([p])=>p)}}
+S.missed={};if(g.order){let past=true;players.forEach((r,i)=>(S.order[r.id]||[]).forEach((x,j)=>{const now=i==g.i&&j==g.j;if((past||g.phase=='end')&&(!now||g.phase!='song')){const k=x+'-'+r.id;if(!S.rate[k]){S.rate[k]=3;S.missed[k]=1}}if(now)past=false}))}
  if(g.phase=='song'){const k=cur().k;G.locked=G.vt.filter(d=>d.id.startsWith(R)&&d.k==k&&P(d.by)).map(d=>d.by);G.mine=G.locked.includes(me)}
  const view={lobby:'lobby',pick:G.sent?'gwait':'gpick',song:'gsong',reveal:'greveal',end:'gend'}[g.phase],key=[view,g.round,g.i,g.j,view=='gpick'?players.length:'',view=='gsong'&&G.mine].join();
- G.view=view;if(key!=G.key){const song=[g.round,g.phase,g.i,g.j].join();if(song!=G.songKey){if(now.on)stop();now={};G.v={};G.songKey=song}const f=G.key&&view=='gpick'&&G.key.startsWith('gpick');G.key=key;draw(!f)}
+ G.view=view;if(key!=G.key){const song=[g.round,g.phase,g.i,g.j].join();if(song!=G.songKey){if(now.on)stop();now={};G.v={};G.songKey=song;G.auto=G.shown=0;G.allAt=0;G.ends=g.phase=='song'&&g.limit>0?Date.now()+Math.min(300,+g.limit)*1000:0}const f=G.key&&view=='gpick'&&G.key.startsWith('gpick');G.key=key;draw(!f)}
  else if(view=='gpick'||view=='gsong'&&!G.mine){const l=app.querySelector('.live');if(l)l.textContent=count()}else draw(false)};
 const drop=()=>{clearTimeout(G?.wait);(G?.subs||[]).forEach(u=>u());if(G)G.subs=[];try{localStorage.removeItem(SK)}catch{}};
 const bye=w=>{if(now.on)stop();drop();const o=G;G={view:'out',why:w,pid:o.pid};draw();try{localStorage.removeItem(SK)}catch{}};
@@ -175,7 +201,7 @@ const rpc=async(fn,b)=>{const r=await fetch(API+'/rest/v1/rpc/song_swap_'+fn,{me
 const getdb=async()=>({doc:p=>{const code=p.split('/')[1],pid=G.pid,who={p_code:code,p_pid:pid,p_key:KEY2},subs={};let ver=0,timer=0,on=false,last,fails=0;
  const read=v=>rpc('get',{...who,p_ver:v}),set=(kind,id,d)=>rpc('set',{...who,p_kind:kind,p_id:id,p_data:d}).then(kick);
  const snap=x=>({id:x.id,data:()=>x}),emit=k=>{if(last&&subs[k])subs[k](k=='game'?{exists:last.exists,data:()=>last.game,metadata:{}}:{docs:(last[k]||[]).map(snap)})};
- const tick=async()=>{if(!on)return;clearTimeout(timer);try{const s=await read(ver);if(!on)return;fails=0;app.querySelector('.off')?.remove();if(!s.exists||s.game){last=s;ver=s.ver||0;for(const k of ['players','picks','votes','game'])emit(k)}}catch{if(++fails==4&&!app.querySelector('.off')){const o=document.createElement('p');o.className='off live';o.setAttribute('role','status');o.textContent='Connection lost. Trying again.';app.prepend(o)}}
+ const tick=async()=>{if(!on)return;clearTimeout(timer);try{const s=await read(ver);if(!on)return;if(s.ver<ver){if(on)timer=setTimeout(tick,1500);return}fails=0;app.querySelector('.off')?.remove();if(!s.exists||s.game){last=s;ver=s.ver||0;for(const k of ['players','picks','votes','game'])emit(k)}}catch{if(++fails==4&&!app.querySelector('.off')){const o=document.createElement('p');o.className='off live';o.setAttribute('role','status');o.textContent='Connection lost. Trying again.';app.prepend(o)}}
   if(on){clearTimeout(timer);timer=setTimeout(tick,document.hidden?6000:1500)}};
  const kick=()=>{if(on){clearTimeout(timer);timer=setTimeout(tick,30)}};
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)kick()});
@@ -189,9 +215,11 @@ const enter=()=>{const g=G;g.got={};g.pl=[];g.pk=[];g.vt=[];g.locked=[];g.said={
  ...[['players','pl'],['picks','pk'],['votes','vt']].map(([c,x])=>g.doc.collection(c).onSnapshot(s=>{if(G!=g)return;g[x]=s.docs.map(d=>({...d.data(),id:d.id}));g.got[x]=1;sync()},fail))]};
 const put=async(b,fn)=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){if(b.isConnected){b.disabled=false}if(app.querySelector('.err'))err(dbwhy(e))}};
 const setGame=p=>{const x=JSON.parse(JSON.stringify({...G.game,...p}));return G.doc.set(x)};
+const opt=()=>G.opt||={timer:45};const perOf=()=>{const n=S.players.length,p=opt().per??(n>4?2:0);return p<n-1?p:0};
 const newForm=making=>{const pid='p'+Math.random().toString(36).slice(2,10);G={view:'form',making,host:making,pid,subs:[]};S={...fresh(),phase:'setup',players:[{id:pid,n:'',t:'',a:'',c:making?0:1}]};draw()};
 const D={
 async share(b){const url=location.origin+location.pathname+'#'+G.code;try{if(navigator.share){await navigator.share({title:'Song swap',text:'Join my Song swap game. Code: '+G.code,url});return}await navigator.clipboard.writeText(url);b.textContent='Link copied'}catch(e){if(e?.name!='AbortError')b.textContent=url}},
+soloper(b){S.per=+b.dataset.n;draw(false)},
 solo(){go('setup',0)},host(){newForm(true)},join(){newForm(false)},gohome(){G=null;S=fresh();draw()},
 edit(){const p=P(G.pid);G.edit=true;G.view='form';S={...fresh(),phase:'setup',players:[p]};draw()},
 send(b){const p=S.players[0],code=(G.typed||'').trim().toUpperCase(),g=G;if(!g.making&&!g.edit&&code.length!=4)return err('Type the 4-letter game code.','code');if(!p.n.trim())return err('Add your name.','n'+p.id);if(!p.t.trim())return err('Add your top song.','t'+p.id);
@@ -202,27 +230,28 @@ send(b){const p=S.players[0],code=(G.typed||'').trim().toUpperCase(),g=G;if(!g.m
   const l=(await d.collection('players').get()).docs.map(x=>({...x.data(),id:x.id}));if(l.length>7)return no('That game is full. It holds 8 players.');if(clash(l))return no('Someone already has that name.','n'+p.id);await d.collection('players').doc(g.pid).set(row);g.code=code;g.doc=d}
  if(G!=g)return;g.view='load';draw();enter()})},
 kick(b){return put(b,()=>G.doc.collection('players').doc(b.dataset.id).delete())},
-gstart(b){return put(b,()=>setGame({phase:'pick',players:roster(),picks:null,order:null,blind:null,named:null,i:0,j:0}))},
-gsend(b){const k=S.picks[G.pid]||{};for(const r of others(G.pid))if(!k[r.id]?.t?.trim())return err(`Pick a song for ${r.n}.`,'t'+r.id);const to=JSON.parse(JSON.stringify(k));return put(b,()=>G.doc.collection('picks').doc(G.game.round+'~'+G.pid).set({by:G.pid,to}))},
-drop2(b){return put(b,()=>setGame({players:G.game.players.filter(p=>p.id!=b.dataset.id)}))},
-gplay(b){return put(b,async()=>{const g=G,ps=S.players,pk=S.picks,order={},blind={};err('Finding the previews');try{await fill()}catch{}
- if(G!=g)return;for(const r of ps){const o=shuffle(ps.filter(p=>p.id!=r.id).map(p=>p.id)),m=o.filter(x=>pk[x][r.id].m).at(-1);if(m)blind[r.id]=m;order[r.id]=m?[...o.filter(x=>x!=m),m]:o}
- await setGame({phase:'song',players:ps,picks:pk,order,blind,named:null,i:0,j:0})})},
+per(b){opt().per=+b.dataset.n;draw(false)},timer(b){opt().timer=+b.dataset.n;draw(false)},
+gstart(b){const ps=roster(),k=perOf();return put(b,()=>setGame({phase:'pick',players:ps,limit:opt().timer,assign:deal(ps.map(p=>p.id),k),picks:null,order:null,blind:null,named:null,i:0,j:0}))},
+gsend(b){const k=S.picks[G.pid]||{};for(const r of targets(G.pid))if(!k[r.id]?.t?.trim())return err(`Pick a song for ${r.n}.`,'t'+r.id);const to=JSON.parse(JSON.stringify(k));return put(b,()=>G.doc.collection('picks').doc(G.game.round+'~'+G.pid).set({by:G.pid,to}))},
+drop2(b){return put(b,()=>{const x=b.dataset.id,a=G.game.assign;return setGame({players:G.game.players.filter(p=>p.id!=x),assign:a?Object.fromEntries(Object.entries(a).filter(([g])=>g!=x).map(([g,l])=>[g,l.filter(y=>y!=x)])):null})})},
+gplay(b){return put(b,async()=>{const g=G,ps=S.players,pk=S.picks,from=Object.fromEntries(ps.map(p=>[p.id,givers(p.id).map(x=>x.id)])),order={},blind={};err('Finding the previews');try{await fill()}catch{}
+ if(G!=g)return;for(const r of ps){const o=shuffle(from[r.id]),m=o.filter(x=>pk[x][r.id].m).at(-1);if(m)blind[r.id]=m;order[r.id]=m?[...o.filter(x=>x!=m),m]:o}
+ await setGame({phase:'song',players:ps,picks:pk,order,blind,named:null,i:Math.max(0,ps.findIndex(p=>order[p.id].length)),j:0})})},
 grate(b){G.v.rate=+b.dataset.n;draw(false)},gvote(b){G.v.v=b.dataset.n;draw(false)},
-lock(b){const {r,k}=cur(),v=G.v;if(r.id==G.pid&&!v.rate)return err('Rate the song first.');if(guessing()&&!v.v)return err('Tap who you think picked it.');return put(b,()=>G.doc.collection('votes').doc([G.game.round,S.i,S.j,G.pid].join('~')).set({k,by:G.pid,...(v.v?{v:v.v}:{}),...(r.id==G.pid?{rate:v.rate}:{}),...(v.name?.trim()?{name:v.name.trim()}:{})}))},
+lock(b){const {r,k}=cur(),v=G.v;if(r.id==G.pid&&!v.rate)return err('Rate the song first.');if(guessing()&&!v.v)return err('Tap who you think picked it.');return put(b,answer)},
 greveal(b){return put(b,()=>setGame({phase:'reveal'}))},
 gnamed(b){const k=cur().k,a=S.named[k]||[],id=b.dataset.id;return put(b,()=>setGame({named:{...(G.game.named||{}),[k]:a.includes(id)?a.filter(x=>x!=id):[...a,id]}}))},
-gnext(b){const n=S.players.length;return put(b,()=>setGame(S.j<n-2?{phase:'song',j:S.j+1}:S.i<n-1?{phase:'song',i:S.i+1,j:0}:{phase:'end'}))},
+gnext(b){const nx=S.players.findIndex((p,x)=>x>S.i&&S.order[p.id].length);return put(b,()=>setGame(S.j<S.order[S.players[S.i].id].length-1?{phase:'song',j:S.j+1}:nx>0?{phase:'song',i:nx,j:0}:{phase:'end'}))},
 gagain(b){return put(b,()=>setGame({phase:'lobby',round:G.game.round+1,players:null,picks:null,order:null,blind:null,named:null,i:0,j:0}))},
 add(){const used=S.players.map(p=>p.c),id=S.next++;S.players.push({id,n:'',t:'',a:'',c:C.findIndex((_,i)=>!used.includes(i))});draw(false);document.getElementById('n'+id).focus()},
 drop(b){S.players=S.players.filter(p=>p.id!=b.dataset.id);draw(false)},
 setup(){go('setup',0)},
 start(){for(const p of S.players){if(!p.n.trim())return err('Every player needs a name.','n'+p.id);if(!p.t.trim())return err(`Add a top song for ${p.n}.`,'t'+p.id)}
  const names=S.players.map(p=>p.n.trim().toLowerCase()),d=names.findIndex((n,i)=>names.indexOf(n)!=i);if(d>=0)return err('Two players have the same name. Change one.','n'+S.players[d].id);
- S.players.forEach(p=>{p.n=p.n.trim();p.t=p.t.trim();p.a=p.a.trim()});go('pass',0)},
+ S.players.forEach(p=>{p.n=p.n.trim();p.t=p.t.trim();p.a=p.a.trim()});S.assign=deal(S.players.map(p=>p.id),soloPer());go('pass',0)},
 pick(){go('pick')},
-picked(){const p=S.players[S.i],k=S.picks[p.id]||{};for(const r of others(p.id))if(!k[r.id]?.t?.trim())return err(`Pick a song for ${r.n}.`,'t'+r.id);
- if(S.i<S.players.length-1)return go('pass',S.i+1);S.players.forEach(r=>S.order[r.id]=shuffle(others(r.id).map(o=>o.id)));go('ready',0)},
+picked(){const p=S.players[S.i],k=S.picks[p.id]||{};for(const r of targets(p.id))if(!k[r.id]?.t?.trim())return err(`Pick a song for ${r.n}.`,'t'+r.id);
+ if(S.i<S.players.length-1)return go('pass',S.i+1);S.players.forEach(r=>S.order[r.id]=shuffle(givers(r.id).map(o=>o.id)));go('ready',0)},
 async listen(b){b.disabled=true;err('Finding the previews');try{await fill()}catch{}
  if(S.phase!='ready')return;S.players.forEach(r=>{const o=S.order[r.id],m=o.filter(g=>get(g+'-'+r.id).m).at(-1);if(m){S.blind[r.id]=m;S.order[r.id]=[...o.filter(g=>g!=m),m]}});S.j=0;go('round',0)},
 async find(b){const id=b.dataset.id,o=ent(id),box=document.getElementById('f'+id);if(!o.t.trim())return err('Type a song title first.','t'+id);box.textContent='Searching';
@@ -235,8 +264,8 @@ vote(b){(S.votes[cur().k]??={})[b.dataset.id]=+b.dataset.n;draw(false)},
 named(b){const k=cur().k,id=+b.dataset.id,a=S.named[k]||[];S.named[k]=a.includes(id)?a.filter(x=>x!=id):[...a,id];draw(false)},
 reveal(){const {r,k}=cur();if(!S.rate[k])return err(`${r.n} needs to rate the song first.`);if(guessing()){const p=S.players.find(p=>!S.votes[k]?.[p.id]);if(p)return err(`${p.n} still needs to vote.`)}go('reveal')},
 nextsong(){const n=S.order[S.players[S.i].id].length;if(S.j<n-1){S.j++;go('round')}else if(S.i<S.players.length-1){S.j=0;go('round',S.i+1)}else go('end',0)},
-async copy(b){const t=S.players.flatMap(p=>[plain(p),...others(p.id).map(g=>plain(S.picks[g.id][p.id]))]).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy was blocked. Select the list instead.'}},
-again(){if(now.on)stop();now={};S={...fresh(),phase:'setup',players:S.players,next:S.next};draw()},
+async copy(b){const t=S.players.flatMap(p=>[plain(p),...givers(p.id).map(g=>plain(S.picks[g.id][p.id]))]).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy was blocked. Select the list instead.'}},
+again(){if(now.on)stop();now={};S={...fresh(),phase:'setup',players:S.players,next:S.next,per:S.per};draw()},
 quit(b){if(!armed){armed=true;b.textContent=G?(G.host&&G.doc?'Tap again to end the game for everyone':'Tap again to leave'):'Tap again to erase this game';return}if(G)return leave();if(now.on)stop();now={};S=fresh();draw()}};
 app.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b)D[b.dataset.do](b)});
 app.addEventListener('input',e=>{const {k,id}=e.target.dataset;if(!k)return;if(k=='code'){G.typed=e.target.value;return}if(k=='guess'){G.v.name=e.target.value;return}if(k!='n'){delete ent(id).m;const x=app.querySelector(`[data-do=find][data-id="${id}"]`);if(x)x.textContent='Search for this song'}
