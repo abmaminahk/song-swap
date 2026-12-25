@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Song swap</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.mzstatic.com data:; media-src https://*.apple.com https://*.mzstatic.com; connect-src https://kxcksehwifqzqvprutff.supabase.co https://itunes.apple.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://open.spotify.com https://embed-cdn.spotifycdn.com; frame-src https://open.spotify.com https://embed.music.apple.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.mzstatic.com data:; media-src https://*.apple.com https://*.mzstatic.com; connect-src https://kxcksehwifqzqvprutff.supabase.co https://itunes.apple.com; base-uri 'none'; form-action 'none'">
 <meta property="og:title" content="Song swap"><meta property="og:description" content="Pick a song for every friend. Guess who picked yours.">
 <meta name="description" content="A party music game for 2 to 8 people, played on separate phones with a join code or by passing one phone. Each player enters their top song, then secretly picks a song for every other player. The group hears a preview of each song, rates it and votes on who chose it, with mystery bonus rounds that hide the title. Bright yellow page with colorful cassette tapes. Also called a mixtape game or song recommendation game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -29,7 +29,9 @@ label{font-size:14px;font-weight:600;display:block}
 a{color:inherit;font-weight:600;display:inline-flex;align-items:center;min-height:44px;margin-right:18px}
 @keyframes sp{to{transform:rotate(360deg)}}.reel{animation:sp 5s linear infinite;transform-box:fill-box;transform-origin:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body><main id="app" aria-live="off"><h1>Song swap</h1><p>Pick a song for every friend. Score when they love it.</p></main>
+</style></head><body><style>#dock{max-width:680px;margin:-44px auto 0;padding:0 16px 64px}#dock[hidden]{display:none}#dock iframe{display:block;width:100%;border:0;border-radius:12px}#dock .got{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}#dock .got b{flex:1 1 160px;overflow-wrap:anywhere}#dock .got button{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#24102f)}</style>
+<main id="app" aria-live="off"><h1>Song swap</h1><p>Pick a song for every friend. Score when they love it.</p></main>
+<aside id="dock" aria-label="Your playlist" hidden><section class="card"><h3>Pick from your playlist</h3><p class="small" id="plhelp" style="margin:2px 0 10px"></p><label for="pl">Playlist link<input id="pl" maxlength="600" autocomplete="off" inputmode="url" placeholder="Paste from Spotify or Apple Music"></label><p class="st" id="plmsg" role="status"></p><div class="got" id="plgot" hidden><b></b><button type="button"></button></div><div id="plbox" style="margin-top:10px"></div></section></aside>
 <style>
 .hearts{display:flex;gap:2px;margin-top:4px}.hearts button{border:0;padding:4px;width:50px;min-height:48px}.hearts svg{width:34px;display:block;fill:none;stroke:var(--hot);stroke-width:2}.hearts .on svg{fill:var(--hot)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.chips button{min-height:44px;padding:6px 14px;font-size:16px}.chips .on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
@@ -40,6 +42,7 @@ a{color:inherit;font-weight:600;display:inline-flex;align-items:center;min-heigh
 .art{width:72px;height:72px;border-radius:10px;flex:none;object-fit:cover}.found button{display:flex;gap:12px;align-items:center}.found .art{width:48px;height:48px}
 .who{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}.who button{min-height:56px;font-size:18px;background:var(--card);overflow-wrap:anywhere}.who .on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}.who .done::after{content:" \2713"}
 .theme{background:var(--hot);color:light-dark(#fff,#24102f);border-radius:14px;padding:12px 16px;font-weight:700;font-size:19px;line-height:1.3}
+.how{font-size:15px;margin-top:10px}.how summary{cursor:pointer;font-weight:600;min-height:32px;padding:4px 0}.how p{margin:4px 0 6px}
 .clock{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 10px;margin-bottom:8px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:26px;font-variant-numeric:tabular-nums}.clock i{flex:1;height:12px;border-radius:6px;background:color-mix(in srgb,var(--ink) 18%,transparent);overflow:hidden}.clock b{display:block;height:100%;background:var(--hot)}.clock.low span{color:var(--hot)}.clock span{min-width:2ch;text-align:right}
 .links a{margin-right:16px;font-size:15px}.award{display:flex;gap:14px;align-items:center;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--line) 35%,transparent)}.award:first-of-type{border:0}.award svg{width:76px;flex:none}
 .code{font:400 clamp(56px,19vw,104px)/1 "Dela Gothic One",Outfit,sans-serif;letter-spacing:.06em;text-align:center;background:var(--card);border-radius:18px;padding:18px 8px;margin:0 0 14px}
@@ -76,6 +79,42 @@ const find1=async(s,n)=>{const q=(s.t+' '+(s.a||'')).slice(0,200);let d;
  try{const r=await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&term='+encodeURIComponent(q),{signal:AbortSignal.timeout(5000)});if(!r.ok)throw 0;d=await r.json()}
  catch{const r=await fetch(API+'/functions/v1/song-swap-search?q='+encodeURIComponent(q),{headers:{apikey:PUB},signal:AbortSignal.timeout(9000)});if(!r.ok)throw 0;d=await r.json()}
  return (d.results||[]).filter(x=>x.trackName&&safe(x.previewUrl)).slice(0,n)};
+// links copied from Spotify or Apple Music
+const linkOf=s=>{s=String(s).trim();if(!/(spotify|apple)\.(com|link)|^spotify:|spoti\.fi/i.test(s))return null;let m;
+ if(m=s.match(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})/))return{spotify:m[1]};
+ if(/music\.apple\.com/i.test(s)){const c=(s.match(/music\.apple\.com\/([a-z]{2})\//i)||[])[1]?.toLowerCase()||'us';m=s.match(/[?&]i=(\d+)/)||s.match(/\/song\/(?:[^\/?#]+\/)?(\d+)/);if(m)return{apple:m[1],c}}
+ return{bad:/playlist/.test(s)?'That is a playlist link. Open it, then copy the link of one song inside it.':/album|artist/.test(s)?'That link is not for a single song. Copy the link of one song.':/spotify\.link|spoti\.fi/i.test(s)?'That short link cannot be read here. Open it, then copy the song link again from Spotify.':'That link is not for a song. Copy the link of one song.'}};
+const api=async q=>{const r=await fetch(API+'/functions/v1/song-swap-search?'+new URLSearchParams(q),{headers:{apikey:PUB},signal:AbortSignal.timeout(12000)});if(!r.ok)throw 0;return r.json()};
+const setSong=(id,m,t,a)=>{const o=ent(id);o.t=t.slice(0,120);o.a=a.slice(0,120);if(m)o.m=m;else delete o.m;save();const T=document.getElementById('t'+id),A=document.getElementById('a'+id),x=app.querySelector(`[data-do=find][data-id="${id}"]`);if(T){T.value=o.t;A.value=o.a}if(x)x.textContent=m?'Song found. Search again':'Search for this song';if(S.phase!='setup')tickName()};
+const list=(box,id,r)=>{found[id]=r;box.innerHTML=r.map((e,i)=>`<button data-do="choose" data-id="${id}" data-n="${i}">${art({m:match(e)})}<span>${esc(e.trackName)}<br><span class="small" style="font-weight:400">${esc(match(e).by)}</span></span></button>`).join('')};
+const pasted=async(id,l)=>{setSong(id,null,'','');const box=document.getElementById('f'+id),live=()=>box?.isConnected&&!ent(id).t;if(l.bad){box.textContent=l.bad;return}box.textContent='Reading your link';
+ try{if(l.apple){const e=(await api(l)).results?.find(x=>x.trackName);if(!live())return;if(!e){box.textContent='Apple Music could not find that song. Type the title instead.';return}const m=match(e);setSong(id,m,m.name,m.by);box.textContent='Added from Apple Music.';return}
+  const full=(await api(l)).title;if(!live())return;if(!full){box.textContent='Spotify could not find that song. Type the title instead.';return}
+  const t=full.replace(/\s+-\s+.*$/,'')||full;setSong(id,null,t,'');let r=await find1({t:full},8).catch(()=>[]);if(r.length<3&&t!=full)r=[...r,...(await find1({t},8).catch(()=>[])).filter(x=>!r.some(y=>y.trackId==x.trackId))].slice(0,8);
+  if(!box.isConnected||ent(id).t!=t)return;if(!r.length){box.textContent='Got the title from Spotify. Add the artist, then search.';return}list(box,id,r);box.insertAdjacentHTML('afterbegin','<p class="small" style="margin:10px 0 0">Tap the right artist. Not here? Add the artist and search.</p>')}
+ catch{if(box?.isConnected)box.textContent='That link could not be read. Type the title instead.'}};
+// a playlist opens in Spotify's or Apple's own player, which stays put while the page above it changes
+const dock=document.getElementById('dock'),$d=id=>document.getElementById(id),PK='song-swap-playlist';
+let ctrl=null,heard=null,shown='',aim=null;
+const playlistOf=s=>{s=String(s).trim();let m;if(m=s.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:user\/[^\/]+\/)?playlist\/([A-Za-z0-9]{22})/)||s.match(/^spotify:playlist:([A-Za-z0-9]{22})/))return{spotify:m[1]};
+ if(m=s.match(/music\.apple\.com\/([a-z]{2})\/playlist\/(?:[^\/?#]+\/)?(pl\.[A-Za-z0-9.-]+)/i))return{apple:m[2],c:m[1].toLowerCase()};return null};
+const spotifyApi=()=>window.__sp||=new Promise((ok,no)=>{window.onSpotifyIframeApiReady=ok;const s=document.createElement('script');s.src='https://open.spotify.com/embed/iframe-api/v1';s.async=true;s.onerror=()=>{window.__sp=null;no()};document.body.append(s);setTimeout(no,15000)});
+const forWhom=()=>{if(S.phase=='setup'){const p=G?S.players[0]:S.players.find(p=>p.id==aim)||S.players.find(p=>!p.t.trim())||S.players[0];return{id:p.id,label:G?'Use as my top song':`Use for ${p.n.trim()||'Player '+(S.players.indexOf(p)+1)}`}}
+ const me=S.players[S.i]?.id,l=targets(me),p=l.find(x=>x.id==who)||l[0];return p&&{id:p.id,label:'Use for '+p.n}};
+const canDock=()=>G?['form','gpick'].includes(G.view):['setup','pick'].includes(S.phase);
+const dockShow=()=>{const on=canDock();dock.hidden=!on;if(!on){try{ctrl?.pause()}catch{}return}const w=forWhom(),g=$d('plgot');g.hidden=!heard||!w;if(heard&&w){g.querySelector('b').textContent=heard.title;g.querySelector('button').textContent=w.label}};
+const dockHelp=k=>$d('plhelp').textContent=k=='spotify'?'Press play on a song, then tap the button that appears.':k=='apple'?'Hold a song, copy its link and paste it in the Song box, or type its title there.':'In Spotify or Apple Music, open your playlist, tap Share and copy the link.';
+const openPl=async raw=>{const l=playlistOf(raw),box=$d('plbox'),msg=$d('plmsg');if(!l){msg.textContent=raw.trim()?'That is not a playlist link. Copy the link from Share.':'';return false}
+ const key=JSON.stringify(l);if(key==shown)return true;shown=key;heard=null;try{ctrl?.destroy()}catch{}ctrl=null;box.textContent='';msg.textContent='Opening your playlist';dockHelp(l.spotify?'spotify':'apple');dockShow();
+ if(G)try{localStorage.setItem(PK,raw.trim())}catch{}
+ if(l.apple){const f=document.createElement('iframe');f.title='Apple Music playlist';f.height=450;f.allow='autoplay *; encrypted-media *';f.src=`https://embed.music.apple.com/${l.c}/playlist/${l.apple}`;f.onload=()=>{if(shown==key)msg.textContent=''};box.append(f);return true}
+ try{const api2=await spotifyApi();if(shown!=key)return true;const el=document.createElement('div');box.append(el);api2.createController(el,{uri:'spotify:playlist:'+l.spotify,width:'100%',height:352},c=>{if(shown!=key)return;ctrl=c;msg.textContent='';
+  c.addListener('playback_started',async e=>{const id=String(e?.data?.playingURI||'').match(/track[:\/]([A-Za-z0-9]{22})/)?.[1];if(!id||heard?.id==id)return;if(now.on)stop();heard=null;dockShow();msg.textContent='Reading that song';try{const t=(await api({spotify:id})).title;if(shown!=key)return;heard={id,title:t||'This song'};msg.textContent=''}catch{msg.textContent='That song could not be read. Type its title instead.'}dockShow()})})}
+ catch{if(shown==key){shown='';msg.textContent='Spotify did not open. Check your connection and paste the link again.'}}return true};
+const closePl=()=>{shown='';heard=null;try{ctrl?.destroy()}catch{}ctrl=null;$d('plbox').textContent='';$d('plmsg').textContent='';$d('pl').value='';dockHelp()};
+$d('pl').addEventListener('input',e=>{if(!e.target.value.trim())return closePl();openPl(e.target.value)});
+$d('plgot').querySelector('button').addEventListener('click',()=>{const w=forWhom();if(!w||!heard)return;try{ctrl?.pause()}catch{}pasted(w.id,{spotify:heard.id});heard=null;dockShow();$d('t'+w.id)?.scrollIntoView({block:'center'})});
+dockHelp();
 const match=e=>({url:safe(e.trackViewUrl),uri:String(e.trackId),name:e.trackName,by:e.artistName||'',clip:safe(e.previewUrl),art:safe(e.artworkUrl100).replace('100x100','300x300')});
 const norm=s=>String(s).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]/gu,'');
 const fill=async()=>{const all=[...S.players,...S.players.flatMap(g=>targets(g.id).map(r=>S.picks[g.id][r.id]))].filter(s=>!s.m);
@@ -85,7 +124,7 @@ const stop=(msg='')=>{au.pause();now={key:now.key,msg};show()};
 au.onended=()=>stop('Preview over. Play it again if you need to.');au.onplaying=()=>{if(now.on){now.msg='Playing';show()}};
 const art=s=>safe(s.m?.art)?`<img class="art" alt="" src="${esc(safe(s.m.art))}">`:'';
 const player=k=>{const s=get(k);return `<div class="play" data-key="${k}">${safe(s.m?.clip)?'<div class="row"><button data-do="play" data-id="'+k+'">Play preview</button></div><p class="st" role="status"></p>':'<p class="small" style="margin:0">No preview for this one. Search for it on YouTube.</p>'}</div>`};
-const fields=(id,o)=>`<div class="two"><label for="t${id}">Song<input id="t${id}" data-k="t" data-id="${id}" maxlength="120" autocomplete="off" value="${esc(o.t)}"></label><label for="a${id}">Artist<input id="a${id}" data-k="a" data-id="${id}" maxlength="120" autocomplete="off" value="${esc(o.a)}"></label></div>${`<button class="find" data-do="find" data-id="${id}">${o.m?'Song found. Search again':'Search for this song'}</button><div class="found" id="f${id}" role="status"></div>`}`;
+const fields=(id,o)=>`<div class="two"><label for="t${id}">Song<input id="t${id}" data-k="t" data-id="${id}" maxlength="600" placeholder="Type or paste a link" autocomplete="off" value="${esc(o.t)}"></label><label for="a${id}">Artist<input id="a${id}" data-k="a" data-id="${id}" maxlength="120" autocomplete="off" value="${esc(o.a)}"></label></div>${S.phase=='setup'?`<details class="how"><summary>Use a song you have on repeat</summary><p><b>Spotify:</b> open your On Repeat playlist, tap the dots next to a song, then Share and Copy link.</p><p><b>Apple Music:</b> open your Replay playlist or Recently Played, hold a song, then Share and Copy.</p><p>Paste it in the Song box, or paste a whole playlist link below. You do not need to sign in.</p></details>`:''}${`<button class="find" data-do="find" data-id="${id}">${o.m?'Song found. Search again':'Search for this song'}</button><div class="found" id="f${id}" role="status"></div>`}`;
 const guessing=()=>S.players.length>2;
 const cur=()=>{const r=S.players[S.i],g=S.order[r.id][S.j],k=g+'-'+r.id;return{r,g,k,s:get(k),blind:S.blind[r.id]==g}};
 const score=()=>{const m={};S.players.forEach(p=>m[p.id]=0);S.players.forEach(r=>others(r.id).forEach(({id:g})=>{const k=g+'-'+r.id,x=S.blind[r.id]==g?2:1;m[g]+=S.rate[k]||0;
@@ -183,7 +222,7 @@ return `<h2 tabindex="-1">${esc(names.length>1?names.slice(0,-1).join(', ')+' an
 ${awards()}<section class="card"><h3>Tonight's playlist</h3><ul>${S.players.map(p=>`<li><b>${song(p)}</b><br><span class="small">${esc(p.n)}'s top song</span>${links(p)}</li>`+givers(p.id).map(g=>`<li><b>${song(S.picks[g.id][p.id])}</b><br><span class="small">${esc(g.n)} for ${esc(p.n)}, rated ${S.rate[g.id+'-'+p.id]||0} of 5</span>${links(S.picks[g.id][p.id])}</li>`).join('')).join('')}</ul><div class="row"><button data-do="copy">Copy playlist</button></div></section>
 <button class="go" data-do="again">Play again with this group</button>${quit()}`}};
 
-const draw=(move=true)=>{armed=false;const f=!move&&document.activeElement?.dataset;app.innerHTML=V[G?G.view:S.phase]();save();show();
+const draw=(move=true)=>{armed=false;const f=!move&&document.activeElement?.dataset;app.innerHTML=V[G?G.view:S.phase]();save();show();dockShow();
  if(move){scrollTo(0,0);app.querySelector('h1,h2').focus({preventScroll:true})}
  else if(f?.do)app.querySelector(`[data-do="${f.do}"]${f.id?`[data-id="${f.id}"]`:''}${f.n?`[data-n="${f.n}"]`:''}`)?.focus({preventScroll:true})};
 const go=(phase,i=S.i)=>{if(now.on)stop();now={};S.phase=phase;S.i=i;draw()};
@@ -234,7 +273,7 @@ const enter=()=>{const g=G;g.got={};g.pl=[];g.pk=[];g.vt=[];g.locked=[];g.said={
 const put=async(b,fn)=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){if(b.isConnected){b.disabled=false}if(app.querySelector('.err'))err(dbwhy(e))}};
 const setGame=p=>{const x=JSON.parse(JSON.stringify({...G.game,...p}));return G.doc.set(x)};
 const opt=()=>G.opt||={timer:45};const perOf=()=>{const n=S.players.length,p=opt().per??(n>4?2:0);return p<n-1?p:0};
-const newForm=making=>{const pid='p'+Math.random().toString(36).slice(2,10);G={view:'form',making,host:making,pid,subs:[]};S={...fresh(),phase:'setup',players:[{id:pid,n:'',t:'',a:'',c:making?0:1}]};draw()};
+const newForm=making=>{const pid='p'+Math.random().toString(36).slice(2,10);G={view:'form',making,host:making,pid,subs:[]};S={...fresh(),phase:'setup',players:[{id:pid,n:'',t:'',a:'',c:making?0:1}]};draw();try{const l=localStorage.getItem(PK);if(l&&!shown){$d('pl').value=l;openPl(l)}}catch{}};
 const D={
 async share(b){const url=location.origin+location.pathname+'#'+G.code;try{if(navigator.share){await navigator.share({title:'Song swap',text:'Join my Song swap game. Code: '+G.code,url});return}await navigator.clipboard.writeText(url);b.textContent='Link copied'}catch(e){if(e?.name!='AbortError')b.textContent=url}},
 soloper(b){S.per=+b.dataset.n;draw(false)},
@@ -242,7 +281,7 @@ who(b){who=targets(S.players[S.i].id).find(p=>p.id==b.dataset.id)?.id??null;draw
 recent(b){let p=S.players.find(p=>!p.n.trim());if(!p){if(S.players.length>7)return err('That is already 8 players.');D.add();p=S.players.at(-1)}p.n=b.dataset.id;draw(false)},
 forget(){try{localStorage.removeItem(NK)}catch{}draw(false)},
 theme(b){if(G){opt().theme=rollTheme(b.dataset.n,opt().theme)}else S.theme=rollTheme(b.dataset.n,S.theme);draw(false)},
-solo(){go('setup',0)},host(){newForm(true)},join(){newForm(false)},gohome(){G=null;S=fresh();draw()},
+solo(){closePl();go('setup',0)},host(){newForm(true)},join(){newForm(false)},gohome(){G=null;S=fresh();draw()},
 edit(){const p=P(G.pid);G.edit=true;G.view='form';S={...fresh(),phase:'setup',players:[p]};draw()},
 send(b){const p=S.players[0],code=(G.typed||'').trim().toUpperCase(),g=G;if(!g.making&&!g.edit&&code.length!=4)return err('Type the 4-letter game code.','code');if(!p.n.trim())return err('Add your name.','n'+p.id);if(!p.t.trim())return err('Add your top song.','t'+p.id);
  return put(b,async()=>{err('Connecting');const row={n:p.n.trim(),t:p.t.trim(),a:p.a.trim(),...(p.m?{m:p.m}:{}),at:p.at||Date.now()};const clash=l=>l.some(x=>x.id!=p.id&&x.n.toLowerCase()==row.n.toLowerCase());const no=(m,id)=>{b.disabled=false;err(m,id)};
@@ -271,7 +310,7 @@ setup(){go('setup',0)},
 start(){for(const p of S.players){if(!p.n.trim())return err('Every player needs a name.','n'+p.id);if(!p.t.trim())return err(`Add a top song for ${p.n}.`,'t'+p.id)}
  const names=S.players.map(p=>p.n.trim().toLowerCase()),d=names.findIndex((n,i)=>names.indexOf(n)!=i);if(d>=0)return err('Two players have the same name. Change one.','n'+S.players[d].id);
  S.players.forEach(p=>{p.n=p.n.trim();p.t=p.t.trim();p.a=p.a.trim()});S.assign=deal(S.players.map(p=>p.id),soloPer());keep(S.players.map(p=>p.n));who=null;go('pass',0)},
-pick(){go('pick')},
+pick(){who=null;closePl();go('pick')},
 picked(){const p=S.players[S.i],k=S.picks[p.id]||{};if(missing(p.id))return;
  if(S.i<S.players.length-1)return go('pass',S.i+1);S.players.forEach(r=>S.order[r.id]=shuffle(givers(r.id).map(o=>o.id)));go('ready',0)},
 async listen(b){b.disabled=true;err('Finding the previews');try{await fill()}catch{}
@@ -289,8 +328,9 @@ nextsong(){const n=S.order[S.players[S.i].id].length;if(S.j<n-1){S.j++;go('round
 async copy(b){const t=S.players.flatMap(p=>[plain(p),...givers(p.id).map(g=>plain(S.picks[g.id][p.id]))]).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Copy was blocked. Select the list instead.'}},
 again(){if(now.on)stop();now={};S={...fresh(),phase:'setup',players:S.players,next:S.next,per:S.per,theme:S.theme};draw()},
 quit(b){if(!armed){armed=true;b.textContent=G?(G.host&&G.doc?'Tap again to end the game for everyone':'Tap again to leave'):'Tap again to erase this game';return}if(G)return leave();if(now.on)stop();now={};S=fresh();draw()}};
+app.addEventListener('focusin',e=>{const id=e.target.dataset?.id;if(S.phase=='setup'&&e.target.dataset?.k&&id!=aim){aim=id;dockShow()}});
 app.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b)D[b.dataset.do](b)});
-app.addEventListener('input',e=>{const {k,id}=e.target.dataset;if(!k)return;if(k=='code'){G.typed=e.target.value;return}if(k=='guess'){G.v.name=e.target.value;return}if(k!='n'){delete ent(id).m;const x=app.querySelector(`[data-do=find][data-id="${id}"]`);if(x)x.textContent='Search for this song'}
+app.addEventListener('input',e=>{const {k,id}=e.target.dataset;if(!k)return;if(k=='code'){G.typed=e.target.value;return}if(k=='guess'){G.v.name=e.target.value;return}if(k=='t'){const v=e.target.value;if(playlistOf(v)){setSong(id,null,'','');$d('pl').value=v;openPl(v);dockShow();dock.scrollIntoView({block:'start'});return}const l=linkOf(v);if(l){pasted(id,l);return}}if(k!='n'){delete ent(id).m;const x=app.querySelector(`[data-do=find][data-id="${id}"]`);if(x)x.textContent='Search for this song'}
  if(S.phase=='setup'){P(id)[k]=e.target.value;if(k=='n'){const x=document.createElement('div');x.innerHTML=tape(e.target.value,P(id).c);e.target.closest('.top').querySelector('svg').replaceWith(x.firstChild)}}
  else{ent(id)[k]=e.target.value;tickName()}save()});
 const start=async d=>{let q=d?.sess;if(!q)try{q=JSON.parse(localStorage.getItem(SK))}catch{}
